@@ -1,0 +1,12 @@
+{
+  "name": "distill-stack",
+  "version": "0.1.0",
+  "description": "Companion plugin for the distill layered Claude Code optimization stack",
+  "author": {
+    "name": "Davi Samora"
+  },
+  "repository": "https://github.com/SamoraDC/distill",
+  "homepage": "https://github.com/SamoraDC/distill",
+  "license": "MIT",
+  "keywords": ["claude-code", "cost", "plugin", "optimization"]
+}
