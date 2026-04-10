@@ -1,0 +1,27 @@
+{
+  "name": "@quantumgraph/distill",
+  "version": "0.1.0",
+  "description": "Thin NPM wrapper for the Distill Rust CLI",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SamoraDC/distill.git"
+  },
+  "bin": {
+    "distill": "npm/bin/distill.js"
+  },
+  "scripts": {
+    "postinstall": "node npm/scripts/postinstall.js",
+    "prepack": "node npm/scripts/postinstall.js"
+  },
+  "files": [
+    "npm/bin",
+    "npm/scripts",
+    "vendor",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}
