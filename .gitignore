@@ -1,0 +1,18 @@
+# Build
+target/
+
+# Dependencies
+vendor/
+node_modules/
+
+# Local tooling
+.wolf/
+.tetrad/
+.claude/
+
+# Project-specific (revisit later)
+contexto/
+docs/
+
+# OS
+.DS_Store
