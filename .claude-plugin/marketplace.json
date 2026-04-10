@@ -1,0 +1,12 @@
+{
+  "name": "distill-marketplace",
+  "description": "Marketplace for distill Claude Code optimization plugins",
+  "plugins": [
+    {
+      "name": "distill-stack",
+      "version": "0.1.0",
+      "description": "Claude Code companion plugin for the distill cost optimization stack",
+      "source": "./plugins/distill-stack"
+    }
+  ]
+}
