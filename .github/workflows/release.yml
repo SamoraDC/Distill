@@ -1,0 +1,181 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Verify release versions match tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag_version="${GITHUB_REF_NAME#v}"
+          cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          npm_version="$(node -p "require('./package.json').version")"
+
+          test "$tag_version" = "$cargo_version"
+          test "$tag_version" = "$npm_version"
+
+      - name: Rust format
+        run: cargo fmt --check
+
+      - name: Rust lint
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Rust tests
+        run: cargo test
+
+      - name: Cargo package verification
+        run: cargo package
+
+      - name: Build local release binary for npm validation
+        run: cargo build --release
+
+      - name: Stage local npm vendor binary
+        run: node npm/scripts/postinstall.js
+
+      - name: NPM package verification
+        run: npm pack --dry-run
+
+  build_binaries:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            arch: x64
+            bin_name: distill
+          - os: macos-13
+            platform: darwin
+            arch: x64
+            bin_name: distill
+          - os: windows-latest
+            platform: win32
+            arch: x64
+            bin_name: distill.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: distill-${{ matrix.platform }}-${{ matrix.arch }}
+          path: target/release/${{ matrix.bin_name }}
+          if-no-files-found: error
+
+  github_release:
+    needs: build_binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloads
+
+      - name: Build GitHub release archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+
+          tar -czf "dist/distill-${version}-linux-x64.tar.gz" \
+            -C downloads/distill-linux-x64 distill
+
+          tar -czf "dist/distill-${version}-darwin-x64.tar.gz" \
+            -C downloads/distill-darwin-x64 distill
+
+          (
+            cd downloads/distill-win32-x64
+            zip -9 "../../dist/distill-${version}-win32-x64.zip" distill.exe
+          )
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+
+  publish_crates:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Publish crate
+        if: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --locked --token "$CARGO_REGISTRY_TOKEN"
+
+      - name: Skip crate publish without token
+        if: ${{ secrets.CARGO_REGISTRY_TOKEN == '' }}
+        run: echo "CARGO_REGISTRY_TOKEN is not configured; skipping crates.io publish."
+
+  publish_npm:
+    needs: build_binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloads
+
+      - name: Stage vendored binaries for npm
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf vendor
+          mkdir -p vendor/linux/x64 vendor/darwin/x64 vendor/win32/x64
+          cp downloads/distill-linux-x64/distill vendor/linux/x64/distill
+          cp downloads/distill-darwin-x64/distill vendor/darwin/x64/distill
+          cp downloads/distill-win32-x64/distill.exe vendor/win32/x64/distill.exe
+          chmod +x vendor/linux/x64/distill vendor/darwin/x64/distill
+
+      - name: Publish npm package
+        if: ${{ secrets.NPM_TOKEN != '' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
+
+      - name: Skip npm publish without token
+        if: ${{ secrets.NPM_TOKEN == '' }}
+        run: echo "NPM_TOKEN is not configured; skipping npm publish."
