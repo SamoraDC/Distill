@@ -1,0 +1,17 @@
+# Distill generated — safe defaults to reduce accidental file reads
+# These patterns prevent Claude from reading irrelevant build artifacts,
+# dependencies, and generated files. Zero precision loss.
+node_modules/
+target/
+dist/
+build/
+.next/
+__pycache__/
+*.lock
+*.min.js
+*.min.css
+*.map
+coverage/
+.git/
+*.sqlite
+*.db
